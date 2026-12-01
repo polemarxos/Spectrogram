@@ -1,0 +1,52 @@
+name: Build and release
+
+# Run this from the Actions tab ("Run workflow") and type a version such as 1.1.0.
+# It builds the one-file Spectrogram.exe, creates (or updates) the release v<version>
+# and uploads Spectrogram.exe plus its SHA-256 checksum. Installed copies of the
+# program find the release automatically and update themselves.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (for example 1.1.0)"
+        required: true
+        default: "1.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish one-file exe
+        run: >
+          dotnet publish src/Spectrogram/Spectrogram.vbproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:Version=${{ inputs.version }}
+          -o out
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash out/Spectrogram.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  Spectrogram.exe" | Out-File -Encoding ascii out/Spectrogram.exe.sha256
+
+      - name: Create or update the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v${{ inputs.version }}"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag out/Spectrogram.exe out/Spectrogram.exe.sha256 --clobber
+          } else {
+            gh release create $tag out/Spectrogram.exe out/Spectrogram.exe.sha256 --title "Spectrogram $tag" --generate-notes --target ${{ github.sha }}
+          }

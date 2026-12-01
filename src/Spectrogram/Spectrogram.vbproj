@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>ImageSoundConverter</RootNamespace>
+    <AssemblyName>Spectrogram</AssemblyName>
+    <Product>Spectrogram</Product>
+    <AssemblyTitle>Spectrogram</AssemblyTitle>
+    <ApplicationIcon>ico.ico</ApplicationIcon>
+    <StartupObject>ImageSoundConverter.Program</StartupObject>
+    <MyType>WindowsFormsWithCustomSubMain</MyType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <OptionStrict>On</OptionStrict>
+    <OptionExplicit>On</OptionExplicit>
+    <OptionInfer>On</OptionInfer>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
+    <Description>Convert images to sound and sound to spectrogram images</Description>
+    <Version>1.1.0</Version>
+    <Authors>polemarxos</Authors>
+    <!-- One-file release: dotnet publish -c Release -r win-x64 -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="ico.ico" LogicalName="app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Audio decoding: MP3, FLAC, M4A, AAC, WMA, OGG (Vorbis), AIFF ... -->
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
+    <!-- Image decoding: HEIC, HEIF, AVIF, WebP, PSD, TGA, DDS ... -->
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="14.*" />
+  </ItemGroup>
+
+</Project>
