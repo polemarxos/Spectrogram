@@ -252,6 +252,9 @@ End Module
 
 Public Module Sonifier
 
+    ''' <summary>Longest sound Image >> Sound will make (seconds).</summary>
+    Public Const MaxDurationSeconds As Integer = 600
+
     ' Row index (0 = top of image) -> position in the frequency range (0 = lowest, 1 = highest).
     ' Colour mode uses cell-centred mapping so the three RGB bands split the range exactly in thirds.
     Friend Function RowToT(v As Integer, total As Integer, cellCentered As Boolean) As Double
@@ -277,6 +280,7 @@ Public Module Sonifier
         Dim rate As Integer = o.SampleRate
         Dim total As Integer = CInt(Math.Round(o.DurationSeconds * rate))
         If total < 1 Then Throw New ArgumentException("Duration is too short.")
+        If o.DurationSeconds > MaxDurationSeconds Then Throw New ArgumentException("Duration is too long (the limit is " & MaxDurationSeconds.ToString() & " seconds).")
 
         Dim colorMode As Boolean = o.ColorMode
         Dim cols As Integer = Math.Max(2, Math.Min(src.Width, 4096))
@@ -291,7 +295,10 @@ Public Module Sonifier
         Dim mix(total - 1) As Single
         Dim sync As New Object()
         Dim done As Integer = 0
-        Dim opts As New ParallelOptions With {.CancellationToken = ct}
+        ' Every worker keeps its own full-length buffer, so long sounds use fewer workers to stay within ~1.5 GB.
+        Dim bytesPerBuffer As Double = CDbl(total) * 4.0
+        Dim workers As Integer = CInt(Math.Clamp(Math.Floor(1500000000.0 / bytesPerBuffer), 1.0, CDbl(Environment.ProcessorCount)))
+        Dim opts As New ParallelOptions With {.CancellationToken = ct, .MaxDegreeOfParallelism = workers}
 
         Parallel.For(Of Single())(0, rows, opts,
             Function() New Single(total - 1) {},

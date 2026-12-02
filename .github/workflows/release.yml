@@ -43,10 +43,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v${{ inputs.version }}"
+          $version = "${{ inputs.version }}"
+          $tag = "v$version"
+          # Optional hand-written notes: release-notes/<version>.md (shown in the app before an update).
+          $notesFile = "release-notes/$version.md"
+          $hasNotes = Test-Path $notesFile
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag out/Spectrogram.exe out/Spectrogram.exe.sha256 --clobber
+            if ($hasNotes) { gh release edit $tag --notes-file $notesFile }
+          } elseif ($hasNotes) {
+            gh release create $tag out/Spectrogram.exe out/Spectrogram.exe.sha256 --title "Spectrogram $tag" --notes-file $notesFile --target ${{ github.sha }}
           } else {
             gh release create $tag out/Spectrogram.exe out/Spectrogram.exe.sha256 --title "Spectrogram $tag" --generate-notes --target ${{ github.sha }}
           }

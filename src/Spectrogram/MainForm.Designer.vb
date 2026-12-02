@@ -244,7 +244,7 @@ Partial Class MainForm
         '
         Me.nudI2SDuration.Anchor = CType((System.Windows.Forms.AnchorStyles.Left Or System.Windows.Forms.AnchorStyles.Right), System.Windows.Forms.AnchorStyles)
         Me.nudI2SDuration.DecimalPlaces = 1
-        Me.nudI2SDuration.Maximum = New Decimal(New Integer() {120, 0, 0, 0})
+        Me.nudI2SDuration.Maximum = New Decimal(New Integer() {600, 0, 0, 0})
         Me.nudI2SDuration.Minimum = New Decimal(New Integer() {1, 0, 0, 0})
         Me.nudI2SDuration.Name = "nudI2SDuration"
         Me.nudI2SDuration.TabIndex = 1
@@ -802,7 +802,7 @@ Partial Class MainForm
         Me.miUpdateAuto.CheckOnClick = True
         Me.miUpdateAuto.CheckState = System.Windows.Forms.CheckState.Checked
         Me.miUpdateAuto.Name = "miUpdateAuto"
-        Me.miUpdateAuto.Text = "Update automatically"
+        Me.miUpdateAuto.Text = "Check for updates at start"
         '
         'statusMain
         '

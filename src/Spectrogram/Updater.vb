@@ -19,6 +19,7 @@ Public Class UpdateInfo
     Public Property ChecksumUrl As String = ""
     Public Property SizeBytes As Long
     Public Property PageUrl As String = ""
+    Public Property Notes As String = ""
 End Class
 
 ''' <summary>Tiny settings file kept in %APPDATA%\Spectrogram\settings.ini (key=value lines).</summary>
@@ -137,6 +138,10 @@ Public Module Updater
                 Dim info As New UpdateInfo With {.Version = latest, .Tag = tag}
                 Dim pageEl As JsonElement
                 If root.TryGetProperty("html_url", pageEl) Then info.PageUrl = pageEl.GetString()
+                Dim bodyEl As JsonElement
+                If root.TryGetProperty("body", bodyEl) AndAlso bodyEl.ValueKind = JsonValueKind.String Then
+                    info.Notes = bodyEl.GetString().Replace(vbCrLf, vbLf).Replace(vbLf, vbCrLf).Trim()
+                End If
 
                 Dim assets As JsonElement
                 If root.TryGetProperty("assets", assets) Then

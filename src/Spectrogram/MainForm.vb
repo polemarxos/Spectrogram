@@ -23,6 +23,7 @@ Public Class MainForm
     Private _cts As CancellationTokenSource
     Private _lastOptions As ImageToSoundOptions
     Private _lastAspect As Double = 1.0
+    Private _lastSource As Bitmap
     Private _lastS2I As SoundToImageOptions
     Private _lastS2IDuration As Double
     Private _editorBase As SoundToImageOptions
@@ -56,6 +57,7 @@ Public Class MainForm
         livePanel.StopCapture()
         StopPlayback()
         _srcImage?.Dispose()
+        _lastSource?.Dispose()
         _resultImage?.Dispose()
     End Sub
 
@@ -222,6 +224,8 @@ Public Class MainForm
             _resultRate = rate
             _lastOptions = opts
             _lastAspect = aspect
+            _lastSource?.Dispose()
+            _lastSource = New Bitmap(copy)
             tsStatus.Text = String.Format("Done: {0:0.0} s of audio generated. Press Play or Save WAV.", result.Length / CDbl(rate))
         Catch ex As Exception
             If token.IsCancellationRequested Then
@@ -486,48 +490,128 @@ Public Class MainForm
 
 #Region "Hide a picture in a song"
 
+    Private Shared Function FormatLength(seconds As Double) As String
+        Dim s As Integer = CInt(Math.Round(seconds))
+        Return String.Format("{0}:{1:00}", s \ 60, s Mod 60)
+    End Function
+
+    Private Shared Function CloneI2S(o As ImageToSoundOptions) As ImageToSoundOptions
+        Return New ImageToSoundOptions With {
+            .DurationSeconds = o.DurationSeconds, .SampleRate = o.SampleRate,
+            .MinFrequency = o.MinFrequency, .MaxFrequency = o.MaxFrequency,
+            .Rows = o.Rows, .Scale = o.Scale, .Invert = o.Invert, .ColorMode = o.ColorMode}
+    End Function
+
     Private Async Sub btnI2SMix_Click(sender As Object, e As EventArgs) Handles btnI2SMix.Click
-        If _resultAudio Is Nothing Then
+        If _resultAudio Is Nothing OrElse _lastOptions Is Nothing Then
             MessageBox.Show(Me, "Convert an image or text to sound first.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information)
             Return
         End If
 
+        Dim file As String
         Using dlg As New OpenFileDialog()
             dlg.Title = "Choose the song to hide the picture in"
             dlg.Filter = AudioLoader.OpenFilter
             If dlg.ShowDialog(Me) <> DialogResult.OK Then Return
+            file = dlg.FileName
+        End Using
 
-            Dim answer As String = Microsoft.VisualBasic.Interaction.InputBox(
-                "How loud should the hidden picture be compared with the song (1-100 %)?" & Environment.NewLine &
-                "Lower = harder to hear, but also fainter in a spectrogram.", Text, "35")
-            If answer.Trim() = "" Then Return
-            Dim pct As Double
-            If Not Double.TryParse(answer, NumberStyles.Float, CultureInfo.CurrentCulture, pct) OrElse pct < 1 OrElse pct > 100 Then
-                ShowError("Enter a number from 1 to 100.")
-                Return
+        ' 1. Read the song, so we know how long it is.
+        Dim music As AudioData = Nothing
+        SetBusy(True, "Reading the song...")
+        Try
+            music = Await Task.Run(Function() AudioLoader.ReadAudio(file))
+        Catch ex As Exception
+            tsStatus.Text = "Failed."
+            ShowError("Could not read the song: " & ex.Message)
+            Return
+        Finally
+            SetBusy(False)
+            UpdateButtons()
+        End Try
+
+        Dim rate As Integer = _resultRate
+        Dim songSec As Double = music.Samples.Length / CDbl(music.SampleRate)
+        Dim pictureSec As Double = _resultAudio.Length / CDbl(rate)
+
+        ' 2. Ask whether the picture should be stretched over the whole song.
+        Dim stretch As Boolean = False
+        If Math.Abs(songSec - pictureSec) > 0.5 Then
+            Dim capNote As String = ""
+            If songSec > Sonifier.MaxDurationSeconds Then
+                capNote = Environment.NewLine & Environment.NewLine & "The picture sound is limited to " & FormatLength(Sonifier.MaxDurationSeconds) &
+                          ", so only the first " & FormatLength(Sonifier.MaxDurationSeconds) & " of the song would be used."
             End If
+            Dim choice As DialogResult = MessageBox.Show(Me,
+                "The song is " & FormatLength(songSec) & " long and the picture sound is " & FormatLength(pictureSec) & "." & Environment.NewLine & Environment.NewLine &
+                "Yes: stretch the picture over the whole song (the picture is converted again to fit)." & Environment.NewLine &
+                "No: keep the picture length and loop or cut the song to fit." & capNote,
+                Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question)
+            If choice = DialogResult.Cancel Then Return
+            stretch = (choice = DialogResult.Yes)
+        End If
+        If stretch AndAlso _lastSource Is Nothing Then
+            ShowError("The picture is not available any more. Press Convert again, then try once more.")
+            Return
+        End If
 
-            Dim file As String = dlg.FileName
-            Dim picture As Single() = _resultAudio
-            Dim rate As Integer = _resultRate
-            SetBusy(True, "Mixing the picture into the song...")
-            Try
-                Dim mixed As Single() = Await Task.Run(
-                    Function()
-                        Dim music As AudioData = AudioLoader.ReadAudio(file)
-                        Dim fitted As Single() = AudioTools.Resample(music.Samples, music.SampleRate, rate)
-                        Return AudioTools.MixPictureIntoMusic(picture, fitted, pct / 100.0)
-                    End Function)
-                _resultAudio = mixed
-                tsStatus.Text = "Picture hidden in the song (the song was looped or cut to " & (mixed.Length / CDbl(rate)).ToString("0.0") & " s). Press Convert again to go back to the picture alone."
-            Catch ex As Exception
+        ' 3. Loudness of the picture relative to the song.
+        Dim answer As String = Microsoft.VisualBasic.Interaction.InputBox(
+            "How loud should the hidden picture be compared with the song (1-100 %)?" & Environment.NewLine &
+            "Lower = harder to hear, but also fainter in a spectrogram.", Text, "35")
+        If answer.Trim() = "" Then Return
+        Dim pct As Double
+        If Not Double.TryParse(answer, NumberStyles.Float, CultureInfo.CurrentCulture, pct) OrElse pct < 1 OrElse pct > 100 Then
+            ShowError("Enter a number from 1 to 100.")
+            Return
+        End If
+
+        ' 4. Convert again if needed, then mix.
+        Dim picture As Single() = _resultAudio
+        Dim newOpts As ImageToSoundOptions = Nothing
+        Dim copy As Bitmap = Nothing
+        If stretch Then
+            newOpts = CloneI2S(_lastOptions)
+            newOpts.DurationSeconds = Math.Min(Math.Max(songSec, 1.0), CDbl(Sonifier.MaxDurationSeconds))
+            copy = New Bitmap(_lastSource)
+        End If
+
+        StopPlayback()
+        _cts = New CancellationTokenSource()
+        Dim token As CancellationToken = _cts.Token
+        Dim prog As IProgress(Of Integer) = New Progress(Of Integer)(AddressOf OnProgress)
+        SetBusy(True, If(stretch, "Stretching the picture over the song...", "Mixing the picture into the song..."))
+        Try
+            If stretch Then
+                picture = Await Task.Run(Function() Sonifier.ImageToSound(copy, newOpts, prog, token))
+            End If
+            Dim pic As Single() = picture
+            Dim mixed As Single() = Await Task.Run(
+                Function()
+                    Dim fitted As Single() = AudioTools.Resample(music.Samples, music.SampleRate, rate)
+                    Return AudioTools.MixPictureIntoMusic(pic, fitted, pct / 100.0)
+                End Function)
+
+            _resultAudio = mixed
+            If stretch Then
+                _lastOptions = newOpts
+                ClampSet(nudI2SDuration, Math.Round(newOpts.DurationSeconds, 1))
+            End If
+            tsStatus.Text = String.Format("Picture hidden in the song ({0}). Press Convert again to go back to the picture alone.",
+                                          If(stretch, "stretched over " & FormatLength(mixed.Length / CDbl(rate)),
+                                             "song looped or cut to " & FormatLength(mixed.Length / CDbl(rate))))
+        Catch ex As Exception
+            If token.IsCancellationRequested Then
+                tsStatus.Text = "Cancelled."
+            Else
                 tsStatus.Text = "Failed."
                 ShowError("Could not mix: " & ex.Message)
-            Finally
-                SetBusy(False)
-                UpdateButtons()
-            End Try
-        End Using
+            End If
+        Finally
+            copy?.Dispose()
+            SetBusy(False)
+            UpdateButtons()
+        End Try
     End Sub
 
 #End Region
@@ -695,6 +779,7 @@ Public Class MainForm
             Return
         End If
         _updating = True
+        Dim installing As Boolean = False
         Try
             If manual Then tsStatus.Text = "Checking for updates..."
             Dim info As UpdateInfo = Await Updater.CheckAsync(CancellationToken.None)
@@ -708,15 +793,24 @@ Public Class MainForm
                 Return
             End If
 
-            If Not Updater.CanSelfUpdate() Then
-                tsStatus.Text = "Version " & info.Tag & " is available."
-                If manual AndAlso MessageBox.Show(Me, "Version " & info.Tag & " is available, but this copy cannot update itself." & Environment.NewLine &
-                                                  "Open the download page?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) = DialogResult.Yes Then
-                    Process.Start(New ProcessStartInfo(If(info.PageUrl <> "", info.PageUrl, Updater.ReleasesUrl)) With {.UseShellExecute = True})
-                End If
+            tsStatus.Text = "Version " & info.Tag & " is available."
+            ' A background check never pops up over another dialog; it asks again at the next start.
+            If Not manual AndAlso (Not Enabled OrElse IsDisposed) Then Return
+            Dim canInstall As Boolean = Updater.CanSelfUpdate()
+
+            ' Show what is new first; nothing is downloaded until the user agrees.
+            Dim answer As DialogResult
+            Using dlg As New UpdateForm(info, canInstall)
+                answer = dlg.ShowDialog(Me)
+            End Using
+            If answer <> DialogResult.Yes Then Return
+
+            If Not canInstall Then
+                Process.Start(New ProcessStartInfo(If(info.PageUrl <> "", info.PageUrl, Updater.ReleasesUrl)) With {.UseShellExecute = True})
                 Return
             End If
 
+            installing = True
             tsStatus.Text = "Downloading update " & info.Tag & "..."
             Dim prog As IProgress(Of Integer) = New Progress(Of Integer)(Sub(v As Integer) tsProgress.Value = Math.Clamp(v, 0, 100))
             Await Updater.InstallAsync(info, prog, CancellationToken.None)
@@ -725,9 +819,9 @@ Public Class MainForm
             tsStatus.Text = "Version " & info.Tag & " is installed. Restart to use it."
         Catch ex As Exception
             tsProgress.Value = 0
-            If manual Then
+            If manual OrElse installing Then
                 tsStatus.Text = "Update failed."
-                ShowError("Could not check for updates: " & ex.Message)
+                ShowError(If(installing, "Could not install the update: ", "Could not check for updates: ") & ex.Message)
             End If
         Finally
             _updating = False

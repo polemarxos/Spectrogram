@@ -8,7 +8,7 @@ An image becomes sound by treating the picture as a spectrogram: the horizontal 
 
 | Tab | What it does |
 |---|---|
-| **Image >> Sound** | Convert any picture (or text you type) to a WAV. Choose duration, sample rate, frequency range, linear/log scale, number of bands, invert, and an RGB colour mode that stores red, green and blue in three frequency bands. **Hide in song...** mixes the picture sound into a song of your choice. |
+| **Image >> Sound** | Convert any picture (or text you type) to a WAV. Choose duration (up to 10 minutes), sample rate, frequency range, linear/log scale, number of bands, invert, and an RGB colour mode that stores red, green and blue in three frequency bands. **Hide in song...** mixes the picture sound into a song of your choice, optionally stretching the picture over the song's whole length. |
 | **Sound >> Image** | Open audio and draw its spectrogram. FFT size, frequency range and scale, dB or linear brightness, and colour maps (Grayscale, Fire, Rainbow, Viridis, Magma, Inferno). Save as PNG/JPEG **with frequency and time axes and a colour legend**, or plain. |
 | **Spectrogram editor** | Paint and erase on a spectrogram (or any picture) with undo, then send it to Image >> Sound to hear your edit. |
 | **Live Input** | Real-time scrolling spectrogram of a **microphone** or **computer sound** (loopback of any output device). Pause/resume, hover to read frequency and level, **record** to WAV and send the recording to Sound >> Image. |
@@ -18,7 +18,7 @@ Other details:
 
 - **Many formats.** Images: PNG, JPEG, BMP, GIF, TIFF, ICO, **HEIC/HEIF**, AVIF, WebP, PSD, TGA, DDS and more (via Magick.NET). Audio: WAV, **MP3, OGG, FLAC, M4A/AAC, WMA**, AIFF (via NAudio).
 - **Drag and drop.** Drop an image or audio file on the window to open it, or drop a folder to prepare a batch.
-- **Auto update.** The app checks this repository's releases at start, downloads a newer `Spectrogram.exe`, verifies it (SHA-256) and installs it in place. A **Restart to update** button appears when it is ready. Use the **Updates** menu in the status bar to check now or turn automatic updates off.
+- **Auto update.** At start the app checks this repository's releases. If a newer one exists it shows **what's new**, and when you press **Update now** it downloads `Spectrogram.exe`, verifies it (SHA-256) and installs it in place. A **Restart to update** button appears when it is ready. Use the **Updates** menu in the status bar to check now or turn the check at start off.
 
 ### Round trip tip
 
@@ -48,8 +48,9 @@ dotnet publish src/Spectrogram/Spectrogram.vbproj -c Release -r win-x64 --self-c
 ## Releasing a new version
 
 1. Raise `<Version>` in `src/Spectrogram/Spectrogram.vbproj` (optional: the workflow sets it from the input).
-2. In the **Actions** tab run **Build and release** and enter the version, for example `1.2.0`.
-3. The workflow publishes `Spectrogram.exe` and `Spectrogram.exe.sha256` to the release `v1.2.0`. Installed copies update themselves the next time they start.
+2. Write the release notes in `release-notes/<version>.md` (optional: without it GitHub generates a changelog). They are shown in the app before an update installs.
+3. In the **Actions** tab run **Build and release** and enter the version, for example `1.2.0`.
+4. The workflow publishes `Spectrogram.exe` and `Spectrogram.exe.sha256` to the release `v1.2.0`. Installed copies update themselves the next time they start.
 
 Updates need the release asset to be named exactly `Spectrogram.exe`. A copy that is not named `Spectrogram.exe` or sits in a read-only folder (for example Program Files) cannot replace itself; it offers the download page instead.
 
@@ -67,6 +68,7 @@ src/Spectrogram/
   BatchPanel.*            folder conversion
   TextImageForm.*         create an image from text
   Updater.vb              GitHub release auto-update and settings file
+  UpdateForm.*            "what's new" dialog shown before an update
 ```
 
 Settings are stored in `%APPDATA%\Spectrogram\settings.ini`.
