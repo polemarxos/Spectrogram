@@ -4,6 +4,20 @@ A Windows desktop app (VB.NET, .NET 10, WinForms) that turns **images into sound
 
 An image becomes sound by treating the picture as a spectrogram: the horizontal axis is time, the vertical axis is pitch (top = high) and brightness is loudness. Open the resulting WAV in any spectrum analyzer and the picture appears.
 
+## Screenshots
+
+**Image >> Sound**: pick a picture, set the duration and frequency range, and convert it to a WAV.
+
+![Image >> Sound tab with a photo loaded](docs/screenshots/image-to-sound.png)
+
+**Sound >> Image**: the same sound drawn as a spectrogram. The picture is clearly visible in the result.
+
+![Sound >> Image tab showing the photo recovered from the sound](docs/screenshots/sound-to-image.png)
+
+**Live Input**: a real-time spectrogram of a microphone or of the sound your computer is playing.
+
+![Live Input tab with a scrolling spectrogram](docs/screenshots/live-input.png)
+
 ## Features
 
 | Tab | What it does |
@@ -57,6 +71,7 @@ Updates need the release asset to be named exactly `Spectrogram.exe`. A copy tha
 ## Project layout
 
 ```
+docs/screenshots/         screenshots used in this README
 src/Spectrogram/
   Dsp.vb                  FFT, WAV writer, image <-> sound conversion, colour maps
   FileLoaders.vb          image (Magick.NET) and audio (NAudio) loading
