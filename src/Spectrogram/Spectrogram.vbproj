@@ -17,7 +17,7 @@
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
     <Description>Convert images to sound and sound to spectrogram images</Description>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Authors>polemarxos</Authors>
     <!-- One-file release: dotnet publish -c Release -r win-x64 -->
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>

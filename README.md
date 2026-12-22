@@ -40,7 +40,12 @@ Use the same frequency range and scale on both sides. After converting an image 
 
 ## Download
 
-Get `Spectrogram.exe` from the [Releases](../../releases) page. It is a single self-contained file: no installer and no .NET installation needed. (Windows 10 or later, 64-bit.)
+Get it from the [Releases](../../releases) page (Windows 10 or later, 64-bit, no .NET installation needed):
+
+- **`Spectrogram-Setup-x.y.z.exe`** (recommended): installs Spectrogram in its own folder, only for you and without administrator rights (or for all users if you choose), with a Start menu entry and an uninstaller.
+- **`Spectrogram.exe`**: the same program as a single file, no installation. Put it in a folder of its own and run it from there.
+
+Both kinds update themselves.
 
 ## Build from source
 
@@ -64,7 +69,7 @@ dotnet publish src/Spectrogram/Spectrogram.vbproj -c Release -r win-x64 --self-c
 1. Raise `<Version>` in `src/Spectrogram/Spectrogram.vbproj` (optional: the workflow sets it from the input).
 2. Write the release notes in `release-notes/<version>.md` (optional: without it GitHub generates a changelog). They are shown in the app before an update installs.
 3. In the **Actions** tab run **Build and release** and enter the version, for example `1.2.0`.
-4. The workflow publishes `Spectrogram.exe` and `Spectrogram.exe.sha256` to the release `v1.2.0`. Installed copies update themselves the next time they start.
+4. The workflow publishes `Spectrogram.exe`, `Spectrogram.exe.sha256` and `Spectrogram-Setup-<version>.exe` to the release `v<version>`. Installed copies update themselves the next time they start.
 
 Updates need the release asset to be named exactly `Spectrogram.exe`. A copy that is not named `Spectrogram.exe` or sits in a read-only folder (for example Program Files) cannot replace itself; it offers the download page instead.
 
